@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Garden Typing – First Grade</title>
+  <style>
+    :root{
+      --bg: #fffaf1;
+      --card: #ffffff;
+      --ink: #1f2937;
+      --ok: #10b981;
+      --no: #ef4444;
+      --focus: #2563eb;
+      --accent: #f59e0b;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      color:var(--ink); background:var(--bg);
+      display:flex; min-height:100svh; flex-direction:column; align-items:center;
+    }
+    header{
+      width:100%;
+      padding:1.25rem 1rem; text-align:center;
+      background: linear-gradient(90deg,#fde68a,#a7f3d0);
+      border-bottom: 3px solid #f59e0b33;
+    }
+    h1{margin:.1rem 0 .25rem; font-size: clamp(1.6rem, 2.8vw + 1rem, 3rem)}
+    p.sub{margin:.25rem 0 0; font-size:clamp(1rem,1.2vw + .6rem,1.25rem)}
+
+    .wrap{width:min(1100px,96%); margin:1rem auto 2rem;}
+
+    .panel{
+      background:var(--card); border:2px solid #00000010; border-radius:22px; padding:1rem; box-shadow:0 6px 20px #0000000d;
+    }
+
+    .words{
+      display:grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap:.75rem;
+    }
+
+    .word-card{
+      user-select:none; cursor:pointer; text-align:center; padding:1rem; border-radius:18px; border:2px dashed #00000022; background:#fff;
+      font-size:clamp(1.15rem,1.8vw + .6rem,1.8rem); font-weight:700; letter-spacing:.5px;
+      transition: transform .12s ease, background .2s ease, border-color .2s ease;
+    }
+    .word-card:hover{ transform: translateY(-2px); }
+    .word-card.active{ outline:3px solid var(--focus); border-style:solid; }
+    .word-card.done{ background:#ecfccb; border-color:#84cc16; position:relative; }
+    .word-card.done::after{
+      content:"✓"; position:absolute; top:.45rem; right:.6rem; font-size:1.1rem; color:#166534; background:#d9f99d; border-radius:10px; padding:.1rem .4rem; border:1px solid #84cc16;
+    }
+
+    .type-area{ margin-top:1rem; display:grid; gap: .75rem; }
+    .target{
+      background:#fff; border:2px solid #00000014; border-radius:18px; padding:1rem; min-height:64px; display:flex; align-items:center; justify-content:center;
+      font-size:clamp(1.4rem,2.5vw + .6rem,2.2rem); font-weight:800; letter-spacing:1px;
+    }
+    .letter{ display:inline-block; padding:0 .06em; border-bottom:3px solid #00000010; }
+    .letter.good{ color:var(--ok); border-color:var(--ok); }
+    .letter.bad{ color:var(--no); border-color:var(--no); }
+
+    .controls{ display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; justify-content:center; }
+    .big-input{
+      width:min(700px,100%); font-size:clamp(1.2rem,2.2vw + .6rem,2rem); padding:.9rem 1rem; border-radius:16px; border:3px solid #00000018; outline:none;
+    }
+    .big-input:focus{ border-color: var(--focus); box-shadow: 0 0 0 4px #2563eb22; }
+
+    button{ font-size:1rem; padding:.7rem 1rem; border-radius:999px; border:2px solid #00000010; background:#ffffff; cursor:pointer; font-weight:700; }
+    button.primary{ background:linear-gradient(90deg,#86efac,#67e8f9); border-color:#10b981; }
+    button:active{ transform: translateY(1px); }
+
+    .toolbar{ display:flex; gap:.5rem; align-items:center; justify-content:center; margin:.75rem 0; flex-wrap:wrap; }
+    .toggle{ display:flex; align-items:center; gap:.4rem; padding:.4rem .7rem; border-radius:999px; border:2px solid #00000010; background:#fff; font-weight:600; }
+    .toggle input{ transform: scale(1.3) }
+
+    .progress{
+      margin-top:.25rem; height:16px; border-radius:999px; background:#0000000e; overflow:hidden; border:2px solid #00000010;
+    }
+    .bar{ height:100%; width:0%; background:linear-gradient(90deg,#60a5fa,#34d399,#f59e0b); transition:width .3s ease; }
+
+    footer{ text-align:center; margin:1rem 0 2rem; font-size:.95rem; opacity:.8; }
+
+    /* confetti canvas on top */
+    #confetti{ position:fixed; inset:0; pointer-events:none; z-index:9999; }
+
+  </style>
+</head>
+<body>
+  <canvas id="confetti"></canvas>
+  <header>
+    <h1>Garden Typing</h1>
+    <p class="sub">Tap a word, then type it! Finish them all to grow your garden 🌱</p>
+  </header>
+
+  <main class="wrap">
+    <section class="panel" aria-labelledby="words-title">
+      <h2 id="words-title" style="margin:.25rem 0 1rem; font-size:1.2rem">Words</h2>
+      <div id="words" class="words" role="list"></div>
+
+      <div class="toolbar">
+        <label class="toggle"><input id="speechToggle" type="checkbox" checked> Speak the word</label>
+        <label class="toggle"><input id="caseToggle" type="checkbox" checked> Ignore UPPER/lowercase</label>
+      </div>
+
+      <div class="type-area">
+        <div id="target" class="target" aria-live="polite" aria-atomic="true"></div>
+        <div class="controls">
+          <input id="typebox" class="big-input" type="text" autocomplete="off" placeholder="Type here…" aria-label="Type the word" />
+          <button id="checkBtn" class="primary" type="button" aria-label="Check your word">Check ✓</button>
+          <button id="nextBtn" type="button" aria-label="Next word">Next ▶</button>
+          <button id="resetBtn" type="button" aria-label="Start over">Reset ↺</button>
+        </div>
+        <div class="progress" aria-label="Progress">
+          <div id="bar" class="bar"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Teacher tip: Click a word to practice it again. Works offline after first load.</footer>
+
+  <script>
+    const WORDS = ["corn","soil","sun","rain","flowers","tomatoes","peppers","zinnia"];
+
+    // State
+    let current = 0;
+    let done = new Set();
+
+    // Elements
+    const wordsEl = document.getElementById('words');
+    const targetEl = document.getElementById('target');
+    const inputEl = document.getElementById('typebox');
+    const checkBtn = document.getElementById('checkBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const barEl = document.getElementById('bar');
+    const speechToggle = document.getElementById('speechToggle');
+    const caseToggle = document.getElementById('caseToggle');
+
+    // Build word cards
+    const cards = WORDS.map((w, i) => {
+      const card = document.createElement('button');
+      card.className = 'word-card';
+      card.setAttribute('role','listitem');
+      card.setAttribute('aria-label', 'Practice word ' + w);
+      card.textContent = w;
+      card.addEventListener('click', () => selectWord(i));
+      wordsEl.appendChild(card);
+      return card;
+    });
+
+    function updateProgress(){
+      const pct = Math.round((done.size / WORDS.length) * 100);
+      barEl.style.width = pct + '%';
+    }
+
+    function speak(text){
+      try{
+        if(!speechToggle.checked) return;
+        const u = new SpeechSynthesisUtterance(text);
+        u.rate = 0.9; u.pitch = 1.1; u.lang = 'en-US';
+        speechSynthesis.cancel();
+        speechSynthesis.speak(u);
+      }catch(e){ /* ignore */ }
+    }
+
+    function renderTarget(){
+      const word = WORDS[current];
+      const typed = inputEl.value;
+      targetEl.innerHTML = '';
+      // per-letter coloring
+      const cmpA = caseToggle.checked ? typed.toLowerCase() : typed;
+      const cmpB = caseToggle.checked ? word.toLowerCase() : word;
+      for(let i=0;i<word.length;i++){
+        const span = document.createElement('span');
+        span.className = 'letter';
+        span.textContent = word[i];
+        if(i < typed.length){
+          if(cmpA[i] === cmpB[i]) span.classList.add('good');
+          else span.classList.add('bad');
+        }
+        targetEl.appendChild(span);
+      }
+    }
+
+    function selectWord(index){
+      current = index;
+      cards.forEach(c => c.classList.remove('active'));
+      cards[index].classList.add('active');
+      inputEl.value = '';
+      renderTarget();
+      inputEl.focus();
+      speak(WORDS[current]);
+    }
+
+    function isCorrect(){
+      const word = WORDS[current];
+      const typed = inputEl.value;
+      if(caseToggle.checked){
+        return typed.trim().toLowerCase() === word.toLowerCase();
+      }
+      return typed.trim() === word;
+    }
+
+    function celebrate(){
+      confettiBlast();
+      const card = cards[current];
+      card.classList.add('done');
+      done.add(current);
+      updateProgress();
+      setTimeout(()=>{
+        speak('Great job!');
+      },50);
+    }
+
+    function check(){
+      if(isCorrect()){
+        celebrate();
+      }
+      renderTarget();
+    }
+
+    function next(){
+      // move to next not-yet-done word if possible
+      let idx = current;
+      for(let i=0;i<WORDS.length;i++){
+        idx = (idx + 1) % WORDS.length;
+        if(!done.has(idx)) break;
+      }
+      selectWord(idx);
+    }
+
+    function resetAll(){
+      done.clear();
+      cards.forEach(c=>c.classList.remove('done'));
+      updateProgress();
+      selectWord(0);
+    }
+
+    inputEl.addEventListener('input', renderTarget);
+    inputEl.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter'){ e.preventDefault(); check(); if(isCorrect()) next(); }
+    });
+    checkBtn.addEventListener('click', ()=>{ check(); if(isCorrect()) next(); });
+    nextBtn.addEventListener('click', next);
+    resetBtn.addEventListener('click', resetAll);
+
+    // Initialize
+    selectWord(0);
+    updateProgress();
+
+    // Tiny confetti (no libraries)
+    const canvas = document.getElementById('confetti');
+    const ctx = canvas.getContext('2d');
+    let pieces = [];
+    function resize(){ canvas.width = innerWidth; canvas.height = innerHeight; }
+    addEventListener('resize', resize); resize();
+    function confettiBlast(){
+      const count = 120;
+      for(let i=0;i<count;i++){
+        pieces.push({
+          x: innerWidth/2 + (Math.random()*60-30),
+          y: innerHeight/2,
+          r: Math.random()*6+3,
+          a: Math.random()*Math.PI,
+          v: {x: (Math.random()*6-3), y: (Math.random()*-8 - 2)},
+          life: 120 + Math.random()*60
+        });
+      }
+    }
+    function tick(){
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      pieces = pieces.filter(p=> (p.life-=1) > 0);
+      for(const p of pieces){
+        p.v.y += 0.15; // gravity
+        p.x += p.v.x; p.y += p.v.y; p.a += 0.1;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.a);
+        // auto color cycle
+        const hue = (p.life*3) % 360;
+        ctx.fillStyle = `hsl(${hue} 90% 60%)`;
+        ctx.fillRect(-p.r/2, -p.r/2, p.r, p.r*0.6);
+        ctx.restore();
+      }
+      requestAnimationFrame(tick);
+    }
+    tick();
+  </script>
+</body>
+</html>
